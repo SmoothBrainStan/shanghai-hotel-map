@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hotels near Thompson Shanghai Expo</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23fff'/%3E%3Cpath d='M32 6l7.6 16.4 17.9 2-13.3 12.1 3.7 17.7L32 45.2 16.1 54.2l3.7-17.7L6.5 24.4l17.9-2z' fill='%23d6001c' stroke='%237a0010' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+/*LEAFLET_CSS*/
+</style>
+<style>
+  :root {
+    --ink: #111;
+    --muted: #3d3d3d;
+    --red: #d6001c;
+    --navy: #0b3a75;
+    --line: #d4d4d4;
+    --panel: #ffffff;
+    --hover: #eef3fb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  #map { position: fixed; inset: 0; background: #e8e8e8; }
+
+  /* ---------- Hotel list panel (top-left on desktop, top on phones) ---------- */
+  .panel-shadow {
+    position: fixed; z-index: 1000;
+    top: max(12px, env(safe-area-inset-top)); left: 12px;
+    width: 360px; max-width: calc(100vw - 24px);
+    filter: drop-shadow(0 4px 14px rgba(0,0,0,.28));
+  }
+  .panel {
+    background: var(--panel);
+    padding: 8px;
+    display: flex; flex-direction: column;
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+  }
+  .toggle {
+    all: unset; cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    font-size: 20px; font-weight: 700; line-height: 1.25;
+    background: #fff;
+  }
+  .toggle:hover { background: var(--hover); }
+  .toggle:focus-visible { box-shadow: inset 0 0 0 3px var(--navy); }
+  .toggle .title { flex: 1; }
+  .toggle .sub { display: block; font-size: 16px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+  .chev { width: 26px; height: 26px; flex: none; transition: transform .2s; }
+  .panel.open .chev { transform: rotate(180deg); }
+
+  .list {
+    list-style: none; margin: 4px 0 0; padding: 0 2px 0 0;
+    overflow-y: auto; overscroll-behavior: contain;
+    display: none;
+  }
+  .panel.open .list { display: block; }
+  .list li + li { margin-top: 4px; }
+  .item {
+    all: unset; cursor: pointer; width: 100%;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    font-size: 18px; line-height: 1.3;
+  }
+  .item:hover { background: var(--hover); }
+  .item:focus-visible { box-shadow: inset 0 0 0 3px var(--navy); }
+  .item.main { background: #fdecee; }
+  .item.main:hover { background: #fadadf; }
+  .item .name { flex: 1; font-weight: 600; }
+  .item .km { font-weight: 700; color: var(--navy); white-space: nowrap; }
+  .item.main .km { color: var(--red); }
+
+  /* Thumb-only scrollbar: no arrows, no track */
+  .list::-webkit-scrollbar { width: 8px; }
+  .list::-webkit-scrollbar-track, .list::-webkit-scrollbar-corner { background: transparent; }
+  .list::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  .list::-webkit-scrollbar-thumb { background: rgba(0,0,0,.35); border-radius: 4px; }
+  @supports not selector(::-webkit-scrollbar) {
+    .list { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.35) transparent; }
+  }
+
+  /* ---------- Pins ---------- */
+  .pin-num {
+    width: 36px; height: 36px;
+    clip-path: circle(50%);
+    background: var(--navy);
+    color: #fff; font-weight: 800; font-size: 18px; line-height: 36px; text-align: center;
+    box-shadow: inset 0 0 0 3px #fff;
+  }
+  .pin-num-wrap { filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+  .pin-star { filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+  .badge {
+    flex: none; width: 34px; height: 34px;
+    clip-path: circle(50%);
+    background: var(--navy); color: #fff;
+    font-weight: 800; font-size: 17px; line-height: 34px; text-align: center;
+  }
+  .badge-star { flex: none; width: 34px; height: 34px; }
+
+  /* ---------- Popup ---------- */
+  .leaflet-popup { filter: drop-shadow(0 4px 12px rgba(0,0,0,.3)); }
+  .leaflet-popup-content-wrapper { border-radius: 0; box-shadow: none; padding: 4px; }
+  .leaflet-popup-tip { box-shadow: none; }
+  .leaflet-popup-content { margin: 14px 16px 16px; font-size: 18px; line-height: 1.35; min-width: 220px; }
+  .pop-name { font-size: 20px; font-weight: 800; margin: 0 32px 6px 0; }
+  .pop-km { font-size: 18px; color: var(--muted); margin: 0 0 14px; }
+  .pop-km b { color: var(--ink); }
+  .pop-main { font-size: 16px; font-weight: 700; color: var(--red); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+  a.dir {
+    display: block; text-align: center; text-decoration: none;
+    background: var(--navy); color: #fff !important;
+    font-size: 19px; font-weight: 700;
+    padding: 13px 20px;
+  }
+  a.dir:hover { background: #082c5a; }
+  a.dir:focus-visible { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px var(--navy); outline: none; }
+  .leaflet-container a.leaflet-popup-close-button {
+    width: 44px; height: 44px; font-size: 30px; line-height: 40px; top: 2px; right: 2px; color: #444;
+  }
+  .leaflet-control-attribution { font-size: 12px; }
+  .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 24px; }
+
+  @media (max-width: 600px) {
+    .panel-shadow { left: 8px; right: 8px; width: auto; max-width: none; top: max(8px, env(safe-area-inset-top)); }
+    .panel { max-height: 62vh; max-height: 62dvh; }
+    .leaflet-top.leaflet-left { display: none; } /* pinch to zoom on phones; panel sits there */
+  }
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of hotels in Shanghai"></div>
+
+<div class="panel-shadow">
+  <nav class="panel" id="panel" aria-label="Hotel list">
+    <button class="toggle" id="toggle" aria-expanded="false" aria-controls="list">
+      <svg class="badge-star" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l8.2 17.6 19.3 2.2-14.3 13 4 19.1L32 46.2 14.8 55.9l4-19.1-14.3-13 19.3-2.2z" fill="#d6001c" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+      <span class="title">Hotel list<span class="sub" id="sub">Tap to show all hotels</span></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <ul class="list" id="list"></ul>
+  </nav>
+</div>
+
+<script>
+/*LEAFLET_JS*/
+</script>
+<script>
+/* Apple continuous corners — SwiftUI .continuous geometry, reconstructed from path exports (iPadOS 27). */
+const K = 1.5286649466;
+const MID = [[0.6314939857, 0.0749114007], [0.3728240132, 0.1690600067], [0.1690600067, 0.3728240132], [0.0749114007, 0.6314939857]];
+const lerp = (s, at1, atK) => at1 + (s - 1) * (atK - at1) / (K - 1);
+function cornerPoints(s1, s2) {
+  return [
+    [s1, 0], [lerp(s1, 0.96, 1.0884900093), 0], [lerp(s1, 0.82, 0.8684070110), 0],
+    ...MID,
+    [0, lerp(s2, 0.82, 0.8684070110)], [0, lerp(s2, 0.96, 1.0884900093)], [0, s2]
+  ];
+}
+function appleCornerPath(w, h, radius = "capsule", x = 0, y = 0) {
+  const n = (v) => +v.toFixed(3);
+  const budget = Math.min(w, h) / 2;
+  const r = radius === "capsule" ? budget : Math.max(0, Math.min(radius, budget));
+  if (r <= 0.01) return `M${n(x)} ${n(y)}H${n(x + w)}V${n(y + h)}H${n(x)}Z`;
+  const sH = Math.min(K, w / 2 / r), sV = Math.min(K, h / 2 / r);
+  const corners = [
+    [(a, b) => [x + w - a * r, y + b * r], sH, sV],
+    [(a, b) => [x + w - b * r, y + h - a * r], sV, sH],
+    [(a, b) => [x + a * r, y + h - b * r], sH, sV],
+    [(a, b) => [x + b * r, y + a * r], sV, sH]
+  ];
+  let d = "";
+  corners.forEach(([map, s1, s2], i) => {
+    const p = cornerPoints(s1, s2).map(([a, b]) => map(a, b));
+    d += `${i ? " L" : "M"}${n(p[0][0])} ${n(p[0][1])}`;
+    for (let k = 1; k < 10; k += 3) d += ` C${[p[k], p[k + 1], p[k + 2]].map((q) => `${n(q[0])} ${n(q[1])}`).join(" ")}`;
+  });
+  return d + " Z";
+}
+function applyAppleCorners(el, { radius = 16 } = {}) {
+  const update = () => {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    el.style.clipPath = `path('${appleCornerPath(w, h, radius)}')`;
+  };
+  const ro = new ResizeObserver(update); ro.observe(el); update();
+  return () => ro.disconnect();
+}
+
+/* ---------- Data (WGS-84, from OpenStreetMap; see README.md for sources) ---------- */
+const MAIN = { name: "Thompson Shanghai Expo", lat: 31.187831, lng: 121.485941 };
+const HYATTS = [
+  { name: "UrCove by Hyatt Shanghai Lujiazui Expo", lat: 31.206095, lng: 121.508985 },
+  { name: "Andaz Xintiandi Shanghai",               lat: 31.224080, lng: 121.470960 },
+  { name: "UrCove by Hyatt Shanghai on the Bund",   lat: 31.233363, lng: 121.488747 },
+  { name: "Andaz Shanghai ITC",                     lat: 31.194873, lng: 121.428321 },
+  { name: "Park Hyatt Shanghai",                    lat: 31.236314, lng: 121.502944 },
+  { name: "Grand Hyatt Shanghai",                   lat: 31.237265, lng: 121.501393 },
+  { name: "Hyatt on the Bund",                      lat: 31.247280, lng: 121.488610 },
+  { name: "Hyatt Centric Zhongshan Park Shanghai",  lat: 31.220200, lng: 121.416795 },
+  { name: "Hyatt Place Shanghai Tianshan Plaza",    lat: 31.210670, lng: 121.403820 },
+  { name: "Hyatt Regency Shanghai Global Harbor",   lat: 31.233875, lng: 121.407841 }
+];
+
+function km(a, b) { // straight-line (haversine) distance
+  const R = 6371.0088, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+HYATTS.forEach(h => h.km = km(MAIN, h));
+HYATTS.sort((a, b) => a.km - b.km);
+HYATTS.forEach((h, i) => h.num = i + 1);
+
+const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dirUrl = name => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(name + ", Shanghai");
+
+/* ---------- Map ---------- */
+const map = L.map("map", { zoomControl: true, tap: true });
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const STAR_SVG = '<svg class="pin-star" width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l8.2 17.6 19.3 2.2-14.3 13 4 19.1L32 46.2 14.8 55.9l4-19.1-14.3-13 19.3-2.2z" fill="#d6001c" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></svg>';
+const starIcon = L.divIcon({ className: "", html: STAR_SVG, iconSize: [56, 56], iconAnchor: [28, 30], popupAnchor: [0, -24] });
+const numIcon = n => L.divIcon({ className: "pin-num-wrap", html: `<div class="pin-num">${n}</div>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -16] });
+
+function popupHtml(h, isMain) {
+  return (isMain ? '<p class="pop-main">Main hotel</p>' : "") +
+    `<p class="pop-name">${isMain ? "" : h.num + ". "}${esc(h.name)}</p>` +
+    (isMain ? '<p class="pop-km">This is where you are staying.</p>'
+            : `<p class="pop-km"><b>${h.km.toFixed(1)} km</b> from Thompson (straight line)</p>`) +
+    `<a class="dir" href="${dirUrl(h.name)}" target="_blank" rel="noopener">Directions</a>`;
+}
+
+const markers = [];
+const mainMarker = L.marker([MAIN.lat, MAIN.lng], { icon: starIcon, zIndexOffset: 1000, title: MAIN.name, alt: MAIN.name })
+  .bindPopup(popupHtml(MAIN, true), { maxWidth: 300, autoPanPaddingTopLeft: [10, 90] }).addTo(map);
+HYATTS.forEach(h => {
+  h.marker = L.marker([h.lat, h.lng], { icon: numIcon(h.num), title: h.name, alt: `${h.num}. ${h.name}` })
+    .bindPopup(popupHtml(h, false), { maxWidth: 300, autoPanPaddingTopLeft: [10, 90] }).addTo(map);
+  markers.push(h.marker);
+});
+
+map.on("popupopen", e => {
+  const wrap = e.popup.getElement().querySelector(".leaflet-popup-content-wrapper");
+  const btn = e.popup.getElement().querySelector("a.dir");
+  if (wrap && !wrap._cc) wrap._cc = applyAppleCorners(wrap, { radius: 18 });
+  if (btn && !btn._cc) btn._cc = applyAppleCorners(btn, { radius: "capsule" });
+});
+
+function fitAll() {
+  const b = L.latLngBounds([[MAIN.lat, MAIN.lng], ...HYATTS.map(h => [h.lat, h.lng])]);
+  const phone = innerWidth <= 600;
+  map.fitBounds(b, phone ? { paddingTopLeft: [24, 110], paddingBottomRight: [24, 30] }
+                         : { paddingTopLeft: [400, 40], paddingBottomRight: [40, 40] });
+}
+fitAll();
+
+/* ---------- List panel ---------- */
+const panel = document.getElementById("panel");
+const toggle = document.getElementById("toggle");
+const list = document.getElementById("list");
+const sub = document.getElementById("sub");
+
+function addItem(h, isMain) {
+  const li = document.createElement("li");
+  const b = document.createElement("button");
+  b.className = "item" + (isMain ? " main" : "");
+  b.innerHTML = (isMain ? '<svg class="badge-star" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l8.2 17.6 19.3 2.2-14.3 13 4 19.1L32 46.2 14.8 55.9l4-19.1-14.3-13 19.3-2.2z" fill="#d6001c" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>'
+                        : `<span class="badge">${h.num}</span>`) +
+    `<span class="name">${esc(h.name)}</span><span class="km">${isMain ? "Main" : h.km.toFixed(1) + " km"}</span>`;
+  b.addEventListener("click", () => {
+    const m = isMain ? mainMarker : h.marker;
+    if (innerWidth <= 600) setOpen(false);
+    map.closePopup();
+    map.flyTo(m.getLatLng(), 16, { duration: 1.2 });
+    map.once("moveend", () => m.openPopup());
+  });
+  li.appendChild(b);
+  list.appendChild(li);
+  applyAppleCorners(b, { radius: 12 }); // concentric: panel 20 − padding 8
+}
+addItem(MAIN, true);
+HYATTS.forEach(h => addItem(h, false));
+
+const showAll = document.createElement("li");
+const showBtn = document.createElement("button");
+showBtn.className = "item";
+showBtn.innerHTML = '<span class="name" style="text-align:center;color:var(--navy)">Show all hotels on the map</span>';
+showBtn.addEventListener("click", () => { map.closePopup(); if (innerWidth <= 600) setOpen(false); fitAll(); });
+showAll.appendChild(showBtn); list.appendChild(showAll);
+applyAppleCorners(showBtn, { radius: 12 });
+
+function setOpen(open) {
+  panel.classList.toggle("open", open);
+  toggle.setAttribute("aria-expanded", String(open));
+  sub.textContent = open ? "Tap a hotel to find it" : "Tap to show all hotels";
+}
+toggle.addEventListener("click", () => setOpen(!panel.classList.contains("open")));
+setOpen(innerWidth > 600); // open on desktop, collapsed on phones
+
+applyAppleCorners(panel, { radius: 20 });
+applyAppleCorners(toggle, { radius: 12 });
+</script>
+</body>
+</html>
