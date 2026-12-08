@@ -704,7 +704,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     max-height: calc(100dvh - 48px);
   }
   .toggle {
-    all: unset; cursor: pointer;
+    all: unset; box-sizing: border-box; cursor: pointer;
     display: flex; align-items: center; gap: 12px;
     padding: 12px 14px;
     font-size: 20px; font-weight: 700; line-height: 1.25;
@@ -725,7 +725,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .panel.open .list { display: block; }
   .list li + li { margin-top: 4px; }
   .item {
-    all: unset; cursor: pointer; width: 100%;
+    all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
     display: flex; align-items: center; gap: 12px;
     padding: 10px 12px;
     font-size: 18px; line-height: 1.3;
@@ -755,6 +755,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     color: #fff; font-weight: 800; font-size: 18px; line-height: 36px; text-align: center;
     box-shadow: inset 0 0 0 3px #fff;
   }
+  .pin-num { transition: translate .2s; }
   .pin-num-wrap { filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
   .pin-star { filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
   .badge {
@@ -922,6 +923,25 @@ map.on("popupopen", e => {
   if (btn && !btn._cc) btn._cc = applyAppleCorners(btn, { radius: "capsule" });
 });
 
+/* Pins closer than one pin width (Park Hyatt / Grand Hyatt are 150 m apart) are nudged apart on screen. */
+function declutter() {
+  const MIN = 40, pts = HYATTS.map(h => map.latLngToLayerPoint(h.marker.getLatLng()));
+  const off = HYATTS.map(() => [0, 0]);
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+    let dx = pts[j].x - pts[i].x, dy = pts[j].y - pts[i].y, d = Math.hypot(dx, dy);
+    if (d >= MIN) continue;
+    if (d < 0.5) { dx = 1; dy = 0; d = 1; }
+    const push = (MIN - d) / 2;
+    off[i][0] -= dx / d * push; off[i][1] -= dy / d * push;
+    off[j][0] += dx / d * push; off[j][1] += dy / d * push;
+  }
+  HYATTS.forEach((h, i) => {
+    const el = h.marker.getElement()?.querySelector(".pin-num");
+    if (el) el.style.translate = `${off[i][0].toFixed(1)}px ${off[i][1].toFixed(1)}px`;
+  });
+}
+map.on("zoomend", declutter);
+
 function fitAll() {
   const b = L.latLngBounds([[MAIN.lat, MAIN.lng], ...HYATTS.map(h => [h.lat, h.lng])]);
   const phone = innerWidth <= 600;
@@ -929,6 +949,7 @@ function fitAll() {
                          : { paddingTopLeft: [400, 40], paddingBottomRight: [40, 40] });
 }
 fitAll();
+declutter();
 
 /* ---------- List panel ---------- */
 const panel = document.getElementById("panel");
